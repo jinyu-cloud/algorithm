@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>에빙하우스 망각 곡선 & 개념 그래프 기반 스마트 복습 스케줄러</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .code-font {
+      font-family: 'Inter', monospace;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .node-transition {
+      transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification (alert() 대체) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation / Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white font-bold text-sm shadow-sm">
+            CS
+          </span>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
+            에빙하우스 망각 곡선 & 개념 그래프 기반 스마트 복습 스케줄러
+          </h1>
+        </div>
+        <!-- 4 Data Structures & 4 Algorithms Badges -->
+        <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+          <span class="font-semibold text-slate-500 mr-1">자료구조:</span>
+          <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">1. DAG(개념그래프)</span>
+          <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">2. Max-Heap(우선순위큐)</span>
+          <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">3. Hash Table</span>
+          <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">4. Stack(히스토리)</span>
+          <span class="text-slate-300 mx-1 hidden sm:inline">|</span>
+          <span class="font-semibold text-slate-500 mr-1">알고리즘:</span>
+          <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">1. DFS</span>
+          <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">2. 위상정렬</span>
+          <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">3. 0/1 배낭 DP</span>
+          <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">4. 퀵정렬</span>
+        </div>
+      </div>
+
+      <!-- Header Action Buttons -->
+      <div class="flex items-center gap-2.5 self-start lg:self-center">
+        <!-- Stack Undo Button -->
+        <button id="btn-undo" onclick="handleUndo()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 active:scale-95 transition disabled:opacity-40 disabled:pointer-events-none shadow-sm" title="Stack에서 직전 오답 기록 꺼내기(Pop)">
+          <svg class="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+          </svg>
+          <span>Undo (Stack)</span>
+          <span id="stack-badge" class="px-2 py-0.5 text-xs rounded-full bg-amber-100 text-amber-800 font-bold code-font">0</span>
+        </button>
+
+        <!-- Add Problem Button -->
+        <button onclick="openAddModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95 transition shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>새 오답 추가</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Top Control Strip: Target Analysis Banner & Study Time Slider -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Active Analysis Status -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">현재 집중 분석 중인 오답 문제</span>
+            <h2 id="active-problem-title" class="text-base sm:text-lg font-bold text-slate-900 mt-1">
+              [ID 103] 다익스트라 최단 경로 구현
+            </h2>
+            <p id="active-problem-meta" class="text-xs sm:text-sm text-slate-500 mt-1">
+              핵심 개념: <span class="font-semibold text-slate-700">다익스트라</span> · 난이도 ★★★★★ · 오답 4회 · 경과 24시간
+            </p>
+          </div>
+          <span id="active-urgency-badge" class="shrink-0 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm font-bold code-font">
+            시급도 114.9
+          </span>
+        </div>
+
+        <!-- Stack Top Info -->
+        <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span>Stack Top (최근 오답 기록):</span>
+            <span id="stack-top-label" class="font-medium text-slate-700">없음 (초기 상태)</span>
+          </div>
+          <span class="hidden sm:inline text-slate-400">Hash Map O(1) 조회 활성</span>
+        </div>
+      </div>
+
+      <!-- Available Study Time Controller (0/1 Knapsack Capacity W) -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">0/1 배낭 DP 용량 (W)</span>
+            <h3 class="text-sm sm:text-base font-bold text-slate-900 mt-0.5">오늘 확보 가능한 공부 시간</h3>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input id="time-input" type="number" min="10" max="180" step="5" value="70"
+              class="w-16 text-right font-bold text-base text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-2 py-1 code-font focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <span class="text-sm font-semibold text-slate-600">분</span>
+          </div>
+        </div>
+
+        <div class="mt-3">
+          <input id="time-slider" type="range" min="10" max="180" step="5" value="70"
+            class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600" />
+          <div class="flex justify-between text-[11px] text-slate-400 mt-1 code-font">
+            <span>10분</span>
+            <span>60분</span>
+            <span>120분</span>
+            <span>180분</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Middle Grid: Interactive DAG Visualization (Left) & Curriculum + Optimal Set (Right) -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+
+      <!-- Left (7 cols): Interactive Concept DAG Visualization -->
+      <div class="xl:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-bold text-slate-900">선수 개념 의존성 그래프 (DAG)</h3>
+              <span class="px-2 py-0.5 text-[11px] font-semibold rounded bg-indigo-50 text-indigo-700 border border-indigo-200">DFS + 위상정렬 시각화</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">노드를 클릭하거나 아래 오답 문제를 선택하면 연관 취약 개념과 학습 순번이 표시됩니다.</p>
+          </div>
+          <!-- Legend -->
+          <div class="flex flex-wrap items-center gap-2.5 text-[11px] font-medium">
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>선택 개념</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-indigo-600 inline-block"></span>DFS 연관개념</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-slate-200 border border-slate-300 inline-block"></span>비활성</span>
+          </div>
+        </div>
+
+        <!-- Responsive SVG Container -->
+        <div class="relative w-full overflow-x-auto mt-3 bg-slate-50/70 rounded-xl border border-slate-200/80">
+          <svg id="dag-svg" viewBox="0 0 760 350" class="w-full h-auto min-w-[600px] select-none">
+            <defs>
+              <marker id="arrow-default" viewBox="0 0 10 10" refX="26" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#cbd5e1" />
+              </marker>
+              <marker id="arrow-active" viewBox="0 0 10 10" refX="26" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+              </marker>
+            </defs>
+            <g id="dag-edges"></g>
+            <g id="dag-nodes"></g>
+          </svg>
+        </div>
+
+        <!-- Card 1: Topological Sort Curriculum Output -->
+        <div class="mt-4 bg-indigo-50/70 border border-indigo-100 rounded-xl p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+              </svg>
+              [DFS + 위상 정렬] 기초 → 심화 추천 개념 복습 커리큘럼
+            </span>
+            <span id="curriculum-count" class="text-[11px] font-semibold text-indigo-600 code-font">총 0단계</span>
+          </div>
+          <div id="curriculum-chain" class="flex flex-wrap items-center gap-1.5 text-xs">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Right (5 cols): 0/1 Knapsack DP + Quick Sort Optimal Problem Set -->
+      <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-100">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-base font-bold text-slate-900">오늘의 최적 복습 문제 세트</h3>
+                <span class="px-2 py-0.5 text-[11px] font-semibold rounded bg-emerald-50 text-emerald-700 border border-emerald-200">0/1 DP + 퀵정렬</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">제한 시간 내 시급도 합 최대화 조합 선택 후 (시급도↓, 난이도↑) 정렬</p>
+            </div>
+          </div>
+
+          <!-- DP Summary KPIs -->
+          <div class="grid grid-cols-2 gap-3 my-3.5">
+            <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+              <span class="text-[11px] font-medium text-slate-500">배정 시간 / 가용 시간</span>
+              <div class="text-base sm:text-lg font-bold text-slate-900 mt-0.5 code-font">
+                <span id="dp-used-time" class="text-indigo-600">0</span> / <span id="dp-avail-time">70</span>분
+              </div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+              <span class="text-[11px] font-medium text-slate-500">최대화된 총 시급도 점수</span>
+              <div id="dp-total-urgency" class="text-base sm:text-lg font-bold text-emerald-600 mt-0.5 code-font">
+                0.00
+              </div>
+            </div>
+          </div>
+
+          <!-- Sorted Optimal Problem Cards -->
+          <div id="optimal-set-list" class="space-y-2.5 max-h-[310px] overflow-y-auto pr-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
+          <span>정렬 기준: 1순위 시급도 내림차순, 2순위 난이도 오름차순(워밍업 우선)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Grid: Problem Bank Table (Left) & Max-Heap + Ebbinghaus Curve (Right) -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+
+      <!-- Left (7 cols): Hash Table Problem Bank & Wrong Answer Trigger -->
+      <div class="xl:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-bold text-slate-900">등록된 오답 노트 목록 (Hash Table)</h3>
+              <span class="px-2 py-0.5 text-[11px] font-semibold rounded bg-slate-100 text-slate-700 code-font">O(1) Lookup</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">‘오답 체크’를 누르면 오답 횟수가 증가하고 망각 지수 및 전체 스케줄이 실시간 갱신됩니다.</p>
+          </div>
+          <span id="problem-count-badge" class="text-xs font-semibold text-slate-500">총 8문제</span>
+        </div>
+
+        <div class="mt-3 overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                <th class="py-2.5 px-2">ID</th>
+                <th class="py-2.5 px-2">문제명 / 개념</th>
+                <th class="py-2.5 px-2 text-center">난이도</th>
+                <th class="py-2.5 px-2 text-center">소요</th>
+                <th class="py-2.5 px-2 text-center">오답/경과</th>
+                <th class="py-2.5 px-2 text-right">시급도</th>
+                <th class="py-2.5 px-2 text-right">실행</th>
+              </tr>
+            </thead>
+            <tbody id="problem-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Right (5 cols): Max-Heap Live View & Ebbinghaus Forgetting Curve Chart -->
+      <div class="xl:col-span-5 flex flex-col gap-6">
+
+        <!-- Max-Heap Priority Queue Live View -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">우선순위 큐 (Binary Max-Heap)</h3>
+              <p class="text-xs text-slate-500 mt-0.5">망각 곡선 기반 복습 시급도 최상위 순위 (Heap 추출 순서)</p>
+            </div>
+            <span class="px-2 py-0.5 text-[11px] font-semibold rounded bg-amber-50 text-amber-700 border border-amber-200 code-font">O(log N)</span>
+          </div>
+          <div id="heap-ranking-list" class="mt-3 space-y-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Ebbinghaus Forgetting Curve SVG Chart -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">에빙하우스 망각 곡선 시뮬레이션</h3>
+              <p class="text-[11px] text-slate-500">수식: <span class="code-font font-semibold">R = e^(-t/S)</span> (오답 횟수가 많을수록 안정성 S 감소)</p>
+            </div>
+            <span id="chart-retention-label" class="text-xs font-bold text-rose-600 code-font">보존율 0%</span>
+          </div>
+
+          <div class="w-full bg-slate-50 rounded-xl border border-slate-200/80 p-2">
+            <svg id="forgetting-curve-svg" viewBox="0 0 400 150" class="w-full h-auto">
+              <!-- Grid & Curve rendered by JS -->
+            </svg>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- Add New Problem Modal -->
+  <div id="add-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-lg font-bold text-slate-900">새 오답 문제 등록</h3>
+        <button onclick="closeAddModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="add-problem-form" onsubmit="handleAddProblem(event)" class="mt-4 space-y-3.5 text-sm">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">문제 제목</label>
+          <input id="new-title" type="text" required placeholder="예: 벨만-포드 음수 사이클 판별"
+            class="w-full rounded-xl border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">핵심 개념 (DAG 노드)</label>
+            <select id="new-concept" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">난이도 (1~5)</label>
+            <select id="new-difficulty" class="w-full rounded-xl border border-slate-300 px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="1">★1 (매우 쉬움)</option>
+              <option value="2">★2 (쉬움)</option>
+              <option value="3" selected>★3 (보통)</option>
+              <option value="4">★4 (어려움)</option>
+              <option value="5">★5 (매우 어려움)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">예상 시간(분)</label>
+            <input id="new-time" type="number" min="5" max="120" step="5" value="25" required
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 code-font focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">오답 횟수</label>
+            <input id="new-wrong" type="number" min="1" max="20" value="2" required
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 code-font focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">경과 시간(h)</label>
+            <input id="new-hours" type="number" min="1" max="500" value="48" required
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 code-font focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div class="pt-3 flex justify-end gap-2">
+          <button type="button" onclick="closeAddModal()" class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-semibold">
+            취소
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 font-semibold shadow-sm">
+            등록 및 분석 실행
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Application Logic: 4 Data Structures & 4 Algorithms -->
+  <script>
+    // =========================================================================
+    // [자료구조 1] Custom Binary Max-Heap (우선순위 큐 명시적 구현)
+    // =========================================================================
+    class MaxHeap {
+      constructor() {
+        this.heap = []; // 각 원소: { pid, urgency }
+      }
+
+      size() {
+        return this.heap.length;
+      }
+
+      clear() {
+        this.heap = [];
+      }
+
+      push(item) {
+        this.heap.push(item);
+        this._bubbleUp(this.heap.length - 1);
+      }
+
+      pop() {
+        if (this.heap.length === 0) return null;
+        if (this.heap.length === 1) return this.heap.pop();
+
+        const max = this.heap[0];
+        this.heap[0] = this.heap.pop();
+        this._sinkDown(0);
+        return max;
+      }
+
+      _bubbleUp(index) {
+        while (index > 0) {
+          const parentIndex = Math.floor((index - 1) / 2);
+          if (this.heap[parentIndex].urgency >= this.heap[index].urgency) break;
+          [this.heap[parentIndex], this.heap[index]] = [this.heap[index], this.heap[parentIndex]];
+          index = parentIndex;
+        }
+      }
+
+      _sinkDown(index) {
+        const length = this.heap.length;
+        while (true) {
+          let left = 2 * index + 1;
+          let right = 2 * index + 2;
+          let largest = index;
+
+          if (left < length && this.heap[left].urgency > this.heap[largest].urgency) {
+            largest = left;
+          }
+          if (right < length && this.heap[right].urgency > this.heap[largest].urgency) {
+            largest = right;
+          }
+          if (largest === index) break;
+
+          [this.heap[index], this.heap[largest]] = [this.heap[largest], this.heap[index]];
+          index = largest;
+        }
+      }
+
+      // 시뮬레이션 및 UI 표시용 힙 추출 복사본
+      extractSortedSnapshot() {
+        const copy = new MaxHeap();
+        copy.heap = this.heap.map(item => ({ ...item }));
+        const result = [];
+        while (copy.size() > 0) {
+          result.push(copy.pop());
+        }
+        return result;
+      }
+    }
+
+    // =========================================================================
+    // [자료구조 2] LIFO Stack (오답 기록 히스토리 및 Undo 관리)
+    // =========================================================================
+    class HistoryStack {
+      constructor() {
+        this.items = [];
+      }
+      push(snapshot) {
+        this.items.push(snapshot);
+      }
+      pop() {
+        return this.items.length > 0 ? this.items.pop() : null;
+      }
+      peek() {
+        return this.items.length > 0 ? this.items[this.items.length - 1] : null;
+      }
+      size() {
+        return this.items.length;
+      }
+    }
+
+    // =========================================================================
+    // 문제 모델 및 에빙하우스 망각 곡선 수식
+    // =========================================================================
+    class Problem {
+      constructor(pid, title, concept, difficulty, estTime, wrongCount, hoursSinceLast) {
+        this.pid = pid;
+        this.title = title;
+        this.concept = concept;
+        this.difficulty = difficulty;
+        this.estTime = estTime;
+        this.wrongCount = wrongCount;
+        this.hoursSinceLast = hoursSinceLast;
+      }
+
+      getStability() {
+        return Math.max(1.0, 10.0 / (this.wrongCount + 1));
+      }
+
+      getRetention() {
+        const S = this.getStability();
+        return Math.exp(-this.hoursSinceLast / S);
+      }
+
+      calculateUrgency() {
+        const R = this.getRetention();
+        const forgettingRate = 1.0 - R;
+        const urgency = (forgettingRate * 60) + (this.wrongCount * 10) + (this.difficulty * 3);
+        return Math.round(urgency * 100) / 100;
+      }
+    }
+
+    // =========================================================================
+    // 핵심 스케줄러 엔진 (DAG + Hash Table + Max-Heap + Stack + 4 Algorithms)
+    // =========================================================================
+    class SmartReviewScheduler {
+      constructor() {
+        // [자료구조 3] 방향 비순환 그래프 (DAG): 정방향 및 역방향 인접 리스트
+        this.conceptDag = new Map();
+        this.reverseDag = new Map();
+
+        // [자료구조 4] 해시 테이블 (Hash Map): O(1) 문제 조회
+        this.problemMap = new Map();
+
+        // [자료구조 1] 우선순위 큐 (Max-Heap)
+        this.reviewPQ = new MaxHeap();
+
+        // [자료구조 2] 스택 (Stack)
+        this.historyStack = new HistoryStack();
+      }
+
+      addConceptDependency(prereq, target) {
+        if (!this.conceptDag.has(prereq)) this.conceptDag.set(prereq, []);
+        if (!this.conceptDag.has(target)) this.conceptDag.set(target, []);
+        if (!this.reverseDag.has(target)) this.reverseDag.set(target, []);
+        if (!this.reverseDag.has(prereq)) this.reverseDag.set(prereq, []);
+
+        this.conceptDag.get(prereq).push(target);
+        this.reverseDag.get(target).push(prereq);
+      }
+
+      addProblem(problem) {
+        this.problemMap.set(problem.pid, problem);
+        this.rebuildPriorityQueue();
+      }
+
+      rebuildPriorityQueue() {
+        this.reviewPQ.clear();
+        for (const prob of this.problemMap.values()) {
+          this.reviewPQ.push({ pid: prob.pid, urgency: prob.calculateUrgency() });
+        }
+      }
+
+      recordWrongAnswer(pid) {
+        const prob = this.problemMap.get(pid);
+        if (!prob) return false;
+
+        // Undo를 위해 이전 상태 스냅샷을 Stack에 Push
+        this.historyStack.push({
+          pid: prob.pid,
+          title: prob.title,
+          prevWrong: prob.wrongCount,
+          prevHours: prob.hoursSinceLast
+        });
+
+        prob.wrongCount += 1;
+        prob.hoursSinceLast = 1; // 방금 틀렸으므로 경과 시간 1시간으로 갱신
+        this.rebuildPriorityQueue();
+        return true;
+      }
+
+      undoLastRecord() {
+        const snapshot = this.historyStack.pop();
+        if (!snapshot) return null;
+
+        const prob = this.problemMap.get(snapshot.pid);
+        if (prob) {
+          prob.wrongCount = snapshot.prevWrong;
+          prob.hoursSinceLast = snapshot.prevHours;
+          this.rebuildPriorityQueue();
+        }
+        return prob;
+      }
+
+      // -----------------------------------------------------------------------
+      // [알고리즘 1] 깊이 우선 탐색 (DFS) - 선수 개념 및 파생 개념 서브그래프 추출
+      // -----------------------------------------------------------------------
+      findWeakConceptsDFS(startConcept) {
+        const related = new Set();
+        const activeEdges = new Set(); // "from->to" 형태로 하이라이트할 간선 기록
+
+        const dfsBackward = (curr) => {
+          related.add(curr);
+          const prereqs = this.reverseDag.get(curr) || [];
+          for (const prev of prereqs) {
+            activeEdges.add(`${prev}->${curr}`);
+            if (!related.has(prev)) {
+              dfsBackward(prev);
+            }
+          }
+        };
+
+        const dfsForward = (curr) => {
+          related.add(curr);
+          const nexts = this.conceptDag.get(curr) || [];
+          for (const nxt of nexts) {
+            activeEdges.add(`${curr}->${nxt}`);
+            if (!related.has(nxt)) {
+              dfsForward(nxt);
+            }
+          }
+        };
+
+        dfsBackward(startConcept);
+        dfsForward(startConcept);
+        return { relatedConcepts: related, activeEdges };
+      }
+
+      // -----------------------------------------------------------------------
+      // [알고리즘 2] 위상 정렬 (Topological Sort - Kahn's Algorithm)
+      // -----------------------------------------------------------------------
+      getStudyCurriculumTopoSort(targetConcepts) {
+        const inDegree = new Map();
+        for (const c of targetConcepts) {
+          inDegree.set(c, 0);
+        }
+
+        for (const u of targetConcepts) {
+          for (const v of (this.conceptDag.get(u) || [])) {
+            if (targetConcepts.has(v)) {
+              inDegree.set(v, inDegree.get(v) + 1);
+            }
+          }
+        }
+
+        const queue = [];
+        for (const [concept, deg] of inDegree.entries()) {
+          if (deg === 0) queue.push(concept);
+        }
+
+        const orderedCurriculum = [];
+        while (queue.length > 0) {
+          const curr = queue.shift();
+          orderedCurriculum.push(curr);
+
+          for (const nxt of (this.conceptDag.get(curr) || [])) {
+            if (targetConcepts.has(nxt)) {
+              inDegree.set(nxt, inDegree.get(nxt) - 1);
+              if (inDegree.get(nxt) === 0) {
+                queue.push(nxt);
+              }
+            }
+          }
+        }
+
+        return orderedCurriculum;
+      }
+
+      // -----------------------------------------------------------------------
+      // [알고리즘 3] 동적 프로그래밍 (0/1 Knapsack DP)
+      // -----------------------------------------------------------------------
+      recommendOptimalSetDP(availableMinutes) {
+        const candidates = Array.from(this.problemMap.values());
+        const n = candidates.length;
+        const W = availableMinutes;
+
+        // dp[i][w]: i번째 문제까지 고려했을 때 w분 내 얻을 수 있는 최대 시급도 합
+        const dp = Array.from({ length: n + 1 }, () => Array(W + 1).fill(0));
+
+        for (let i = 1; i <= n; i++) {
+          const prob = candidates[i - 1];
+          const t = prob.estTime;
+          const v = prob.calculateUrgency();
+
+          for (let w = 0; w <= W; w++) {
+            if (t <= w) {
+              dp[i][w] = Math.max(dp[i - 1][w], dp[i - 1][w - t] + v);
+            } else {
+              dp[i][w] = dp[i - 1][w];
+            }
+          }
+        }
+
+        // 선택된 문제 역추적 (Backtracking)
+        const selectedProblems = [];
+        let w = W;
+        for (let i = n; i > 0; i--) {
+          if (Math.abs(dp[i][w] - dp[i - 1][w]) > 1e-6) {
+            const prob = candidates[i - 1];
+            selectedProblems.push(prob);
+            w -= prob.estTime;
+          }
+        }
+
+        return {
+          selectedProblems,
+          totalUrgency: Math.round(dp[n][W] * 100) / 100
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // [알고리즘 4] 퀵 정렬 (Recursive Quick Sort)
+      // 1순위: 복습 시급도 내림차순, 2순위: 난이도 오름차순(워밍업 문제 우선)
+      // -----------------------------------------------------------------------
+      quickSortProblems(problemList) {
+        if (problemList.length <= 1) return problemList;
+
+        const pivot = problemList[Math.floor(problemList.length / 2)];
+        const pivotUrg = pivot.calculateUrgency();
+        const pivotDiff = pivot.difficulty;
+
+        const left = [];
+        const middle = [];
+        const right = [];
+
+        for (const p of problemList) {
+          const urg = p.calculateUrgency();
+          const diff = p.difficulty;
+
+          if (urg > pivotUrg || (Math.abs(urg - pivotUrg) < 1e-6 && diff < pivotDiff)) {
+            left.push(p);
+          } else if (urg < pivotUrg || (Math.abs(urg - pivotUrg) < 1e-6 && diff > pivotDiff)) {
+            right.push(p);
+          } else {
+            middle.push(p);
+          }
+        }
+
+        return [
+          ...this.quickSortProblems(left),
+          ...middle,
+          ...this.quickSortProblems(right)
+        ];
+      }
+    }
+
+    // =========================================================================
+    // DAG 노드 좌표 배치 (SVG 시각화용)
+    // =========================================================================
+    const CONCEPT_LAYOUT = {
+      "포인터와 메모리": { x: 95,  y: 110, short: "포인터/메모리" },
+      "배열과 해싱":     { x: 95,  y: 255, short: "배열/해싱" },
+      "연결리스트":      { x: 255, y: 110, short: "연결리스트" },
+      "해시 테이블":     { x: 255, y: 255, short: "해시 테이블" },
+      "스택과 큐":       { x: 425, y: 65,  short: "스택과 큐" },
+      "트리":            { x: 425, y: 185, short: "트리" },
+      "그래프 탐색(DFS/BFS)": { x: 585, y: 65,  short: "DFS / BFS" },
+      "이진 탐색 트리":  { x: 585, y: 165, short: "이진 탐색 트리" },
+      "힙(우선순위 큐)": { x: 585, y: 265, short: "힙(우선순위큐)" },
+      "위상 정렬":       { x: 705, y: 55,  short: "위상 정렬" },
+      "다익스트라":      { x: 705, y: 215, short: "다익스트라" }
+    };
+
+    // =========================================================================
+    // 전역 상태 및 초기 시드 데이터 세팅
+    // =========================================================================
+    const scheduler = new SmartReviewScheduler();
+    let activeProblemId = 103; // 기본 포커스: 103번 다익스트라 문제
+    let activeConcept = "다익스트라";
+    let availableMinutes = 70;
+    let nextProblemId = 109;
+
+    function initApp() {
+      const dependencies = [
+        ["포인터와 메모리", "연결리스트"],
+        ["배열과 해싱", "해시 테이블"],
+        ["연결리스트", "스택과 큐"],
+        ["연결리스트", "트리"],
+        ["스택과 큐", "그래프 탐색(DFS/BFS)"],
+        ["트리", "이진 탐색 트리"],
+        ["트리", "힙(우선순위 큐)"],
+        ["그래프 탐색(DFS/BFS)", "위상 정렬"],
+        ["그래프 탐색(DFS/BFS)", "다익스트라"],
+        ["힙(우선순위 큐)", "다익스트라"],
+      ];
+      for (const [pre, post] of dependencies) {
+        scheduler.addConceptDependency(pre, post);
+      }
+
+      const initialProblems = [
+        new Problem(101, "단일 연결리스트 역순 뒤집기", "연결리스트", 2, 15, 2, 48),
+        new Problem(102, "이진 트리 순회와 높이 계산", "트리", 3, 20, 3, 72),
+        new Problem(103, "다익스트라 최단 경로 구현", "다익스트라", 5, 35, 4, 24),
+        new Problem(104, "포인터 배열과 이중 포인터 이해", "포인터와 메모리", 2, 10, 1, 96),
+        new Problem(105, "체이닝 기반 해시 충돌 해결", "해시 테이블", 3, 20, 2, 36),
+        new Problem(106, "미로 탈출 최단 거리 (BFS)", "그래프 탐색(DFS/BFS)", 3, 25, 3, 60),
+        new Problem(107, "최소 힙 삽입/삭제 연산 구현", "힙(우선순위 큐)", 4, 25, 2, 80),
+        new Problem(108, "선수 과목 수강 순서 결정", "위상 정렬", 4, 30, 3, 12),
+      ];
+      for (const p of initialProblems) {
+        scheduler.addProblem(p);
+      }
+
+      // 모달의 개념 Select 옵션 채우기
+      const conceptSelect = document.getElementById("new-concept");
+      Object.keys(CONCEPT_LAYOUT).forEach(concept => {
+        const opt = document.createElement("option");
+        opt.value = concept;
+        opt.textContent = concept;
+        conceptSelect.appendChild(opt);
+      });
+
+      // 시간 슬라이더 & 인풋 동기화
+      const slider = document.getElementById("time-slider");
+      const input = document.getElementById("time-input");
+
+      slider.addEventListener("input", (e) => {
+        availableMinutes = parseInt(e.target.value, 10);
+        input.value = availableMinutes;
+        renderOptimalSchedule();
+      });
+
+      input.addEventListener("change", (e) => {
+        let val = parseInt(e.target.value, 10);
+        if (isNaN(val) || val < 10) val = 10;
+        if (val > 180) val = 180;
+        availableMinutes = val;
+        slider.value = val;
+        input.value = val;
+        renderOptimalSchedule();
+      });
+
+      renderAll();
+    }
+
+    // =========================================================================
+    // 사용자 인터랙션 핸들러
+    // =========================================================================
+    function handleSelectProblem(pid) {
+      const prob = scheduler.problemMap.get(pid);
+      if (!prob) return;
+      activeProblemId = pid;
+      activeConcept = prob.concept;
+      renderAll();
+    }
+
+    function handleRecordWrong(pid, event) {
+      if (event) event.stopPropagation();
+      const success = scheduler.recordWrongAnswer(pid);
+      if (!success) return;
+
+      const prob = scheduler.problemMap.get(pid);
+      activeProblemId = pid;
+      activeConcept = prob.concept;
+
+      showToast(`[오답 기록 완료] ID ${pid} (${prob.title}) — 시급도 ${prob.calculateUrgency()}로 상승!`, "indigo");
+      renderAll();
+    }
+
+    function handleUndo() {
+      const restored = scheduler.undoLastRecord();
+      if (!restored) return;
+
+      activeProblemId = restored.pid;
+      activeConcept = restored.concept;
+      showToast(`[Stack Undo] ID ${restored.pid} (${restored.title})의 상태가 이전으로 복구되었습니다.`, "amber");
+      renderAll();
+    }
+
+    function handleSelectConceptNode(concept) {
+      activeConcept = concept;
+      // 해당 개념을 가진 문제가 있으면 그 중 가장 시급도가 높은 문제를 포커스
+      let bestProb = null;
+      for (const p of scheduler.problemMap.values()) {
+        if (p.concept === concept) {
+          if (!bestProb || p.calculateUrgency() > bestProb.calculateUrgency()) {
+            bestProb = p;
+          }
+        }
+      }
+      if (bestProb) {
+        activeProblemId = bestProb.pid;
+      }
+      renderAll();
+    }
+
+    function openAddModal() {
+      const modal = document.getElementById("add-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeAddModal() {
+      const modal = document.getElementById("add-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function handleAddProblem(e) {
+      e.preventDefault();
+      const title = document.getElementById("new-title").value.trim();
+      const concept = document.getElementById("new-concept").value;
+      const difficulty = parseInt(document.getElementById("new-difficulty").value, 10);
+      const estTime = parseInt(document.getElementById("new-time").value, 10);
+      const wrongCount = parseInt(document.getElementById("new-wrong").value, 10);
+      const hoursSinceLast = parseInt(document.getElementById("new-hours").value, 10);
+
+      if (!title) return;
+
+      const pid = nextProblemId++;
+      const newProb = new Problem(pid, title, concept, difficulty, estTime, wrongCount, hoursSinceLast);
+      scheduler.addProblem(newProb);
+
+      activeProblemId = pid;
+      activeConcept = concept;
+
+      document.getElementById("add-problem-form").reset();
+      closeAddModal();
+      showToast(`[새 오답 등록] ID ${pid} (${title})가 Hash Table과 Max-Heap에 추가되었습니다.`, "emerald");
+      renderAll();
+    }
+
+    function showToast(message, color = "indigo") {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      const colorMap = {
+        indigo: "bg-slate-900 text-white border-indigo-500",
+        amber: "bg-amber-950 text-amber-50 border-amber-500",
+        emerald: "bg-emerald-950 text-emerald-50 border-emerald-500"
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border-l-4 shadow-lg text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${colorMap[color] || colorMap.indigo}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove("translate-y-2", "opacity-0");
+      });
+
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    // =========================================================================
+    // UI 렌더링 함수들
+    // =========================================================================
+    function renderAll() {
+      renderHeaderAndStatus();
+      renderDAGAndCurriculum();
+      renderOptimalSchedule();
+      renderProblemTable();
+      renderHeapAndForgettingCurve();
+    }
+
+    function renderHeaderAndStatus() {
+      // Stack 상태 업데이트
+      const stackSize = scheduler.historyStack.size();
+      document.getElementById("stack-badge").textContent = stackSize;
+      document.getElementById("btn-undo").disabled = stackSize === 0;
+
+      const topItem = scheduler.historyStack.peek();
+      const topLabel = document.getElementById("stack-top-label");
+      if (topItem) {
+        topLabel.textContent = `ID ${topItem.pid} (${topItem.title}) [오답 ${topItem.prevWrong}→${topItem.prevWrong + 1}회]`;
+      } else {
+        topLabel.textContent = "없음 (초기 상태)";
+      }
+
+      // 현재 포커스된 문제 배너 업데이트
+      const prob = scheduler.problemMap.get(activeProblemId);
+      if (prob) {
+        const stars = "★".repeat(prob.difficulty) + "☆".repeat(5 - prob.difficulty);
+        document.getElementById("active-problem-title").textContent = `[ID ${prob.pid}] ${prob.title}`;
+        document.getElementById("active-problem-meta").innerHTML =
+          `핵심 개념: <span class="font-semibold text-indigo-700">${prob.concept}</span> · 난이도 <span class="text-amber-500">${stars}</span> · 오답 ${prob.wrongCount}회 · 경과 ${prob.hoursSinceLast}시간`;
+        document.getElementById("active-urgency-badge").textContent = `시급도 ${prob.calculateUrgency().toFixed(1)}`;
+      }
+    }
+
+    function renderDAGAndCurriculum() {
+      // 1. DFS로 연관 취약 개념 탐색
+      const { relatedConcepts, activeEdges } = scheduler.findWeakConceptsDFS(activeConcept);
+
+      // 2. 위상 정렬로 학습 순서 도출
+      const curriculum = scheduler.getStudyCurriculumTopoSort(relatedConcepts);
+      const orderMap = new Map();
+      curriculum.forEach((concept, idx) => orderMap.set(concept, idx + 1));
+
+      // 커리큘럼 체인 HTML 렌더링
+      document.getElementById("curriculum-count").textContent = `총 ${curriculum.length}단계`;
+      const chainEl = document.getElementById("curriculum-chain");
+      chainEl.innerHTML = curriculum.map((concept, idx) => {
+        const isTarget = concept === activeConcept;
+        const pillClass = isTarget
+          ? "bg-rose-600 text-white border-rose-700 shadow-xs"
+          : "bg-white text-indigo-900 border-indigo-200";
+        const arrow = idx < curriculum.length - 1
+          ? `<span class="text-indigo-400 font-bold mx-0.5">→</span>`
+          : "";
+        return `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-semibold ${pillClass}">
+            <span class="w-4 h-4 rounded-full text-[10px] flex items-center justify-center code-font ${isTarget ? 'bg-white text-rose-600' : 'bg-indigo-100 text-indigo-700'}">${idx + 1}</span>
+            <span>${concept}</span>
+          </span>${arrow}
+        `;
+      }).join("");
+
+      // SVG 간선(Edges) 렌더링
+      const edgesGroup = document.getElementById("dag-edges");
+      let edgesHtml = "";
+      for (const [from, targets] of scheduler.conceptDag.entries()) {
+        const p1 = CONCEPT_LAYOUT[from];
+        if (!p1) continue;
+        for (const to of targets) {
+          const p2 = CONCEPT_LAYOUT[to];
+          if (!p2) continue;
+
+          const edgeKey = `${from}->${to}`;
+          const isActive = activeEdges.has(edgeKey);
+          const strokeColor = isActive ? "#4f46e5" : "#cbd5e1";
+          const strokeWidth = isActive ? "2.5" : "1.5";
+          const marker = isActive ? "url(#arrow-active)" : "url(#arrow-default)";
+
+          edgesHtml += `
+            <line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}"
+              stroke="${strokeColor}" stroke-width="${strokeWidth}" marker-end="${marker}"
+              class="node-transition" />
+          `;
+        }
+      }
+      edgesGroup.innerHTML = edgesHtml;
+
+      // SVG 노드(Nodes) 렌더링
+      const nodesGroup = document.getElementById("dag-nodes");
+      let nodesHtml = "";
+      for (const [concept, pos] of Object.entries(CONCEPT_LAYOUT)) {
+        const isTarget = concept === activeConcept;
+        const isRelated = relatedConcepts.has(concept);
+        const stepNum = orderMap.get(concept);
+
+        let fill = "#ffffff";
+        let stroke = "#cbd5e1";
+        let textFill = "#475569";
+        let strokeWidth = "1.5";
+
+        if (isTarget) {
+          fill = "#e11d48";
+          stroke = "#9f1239";
+          textFill = "#ffffff";
+          strokeWidth = "2.5";
+        } else if (isRelated) {
+          fill = "#4f46e5";
+          stroke = "#3730a3";
+          textFill = "#ffffff";
+          strokeWidth = "2";
+        }
+
+        const boxWidth = 108;
+        const boxHeight = 36;
+        const rx = pos.x - boxWidth / 2;
+        const ry = pos.y - boxHeight / 2;
+
+        nodesHtml += `
+          <g class="cursor-pointer node-transition" onclick="handleSelectConceptNode('${concept}')">
+            <rect x="${rx}" y="${ry}" width="${boxWidth}" height="${boxHeight}" rx="10"
+              fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}" />
+            <text x="${pos.x}" y="${pos.y + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="${textFill}">
+              ${pos.short}
+            </text>
+            ${stepNum ? `
+              <circle cx="${rx + boxWidth - 4}" cy="${ry + 2}" r="10" fill="#f59e0b" stroke="#ffffff" stroke-width="1.5" />
+              <text x="${rx + boxWidth - 4}" y="${ry + 5.5}" text-anchor="middle" font-size="10" font-weight="800" fill="#ffffff" class="code-font">
+                ${stepNum}
+              </text>
+            ` : ""}
+          </g>
+        `;
+      }
+      nodesGroup.innerHTML = nodesHtml;
+    }
+
+    function renderOptimalSchedule() {
+      // 3. 0/1 배낭 DP로 최적 문제 조합 추출
+      const { selectedProblems, totalUrgency } = scheduler.recommendOptimalSetDP(availableMinutes);
+
+      // 4. 퀵 정렬(Quick Sort)로 시급도 내림차순, 난이도 오름차순 정렬
+      const sortedProblems = scheduler.quickSortProblems(selectedProblems);
+
+      const usedTime = sortedProblems.reduce((acc, p) => acc + p.estTime, 0);
+      document.getElementById("dp-used-time").textContent = usedTime;
+      document.getElementById("dp-avail-time").textContent = availableMinutes;
+      document.getElementById("dp-total-urgency").textContent = totalUrgency.toFixed(2);
+
+      const listEl = document.getElementById("optimal-set-list");
+      if (sortedProblems.length === 0) {
+        listEl.innerHTML = `
+          <div class="p-6 text-center rounded-xl border border-dashed border-slate-300 text-xs text-slate-500">
+            가용 시간(${availableMinutes}분) 내에 해결할 수 있는 문제가 없습니다.<br/>상단 슬라이더로 공부 시간을 늘려보세요.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = sortedProblems.map((p, idx) => {
+        const isFocused = p.pid === activeProblemId;
+        return `
+          <div onclick="handleSelectProblem(${p.pid})"
+            class="p-3 rounded-xl border cursor-pointer transition flex items-center justify-between gap-3 ${isFocused ? 'bg-indigo-50/70 border-indigo-300' : 'bg-slate-50/70 border-slate-200/80 hover:bg-slate-100/70'}">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <span class="shrink-0 w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center justify-center code-font mt-0.5">
+                ${idx + 1}
+              </span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-bold text-slate-400 code-font">#${p.pid}</span>
+                  <h4 class="text-xs sm:text-sm font-bold text-slate-900 truncate">${p.title}</h4>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-slate-500">
+                  <span class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-medium text-slate-700">${p.concept}</span>
+                  <span>소요 <strong class="text-slate-700">${p.estTime}분</strong></span>
+                  <span>난이도 <strong class="text-amber-600">★${p.difficulty}</strong></span>
+                </div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs font-bold text-rose-600 code-font">${p.calculateUrgency().toFixed(1)}</div>
+              <div class="text-[10px] text-slate-400">시급도</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderProblemTable() {
+      const tbody = document.getElementById("problem-table-body");
+      const problems = Array.from(scheduler.problemMap.values()).sort((a, b) => a.pid - b.pid);
+      document.getElementById("problem-count-badge").textContent = `총 ${problems.length}문제`;
+
+      tbody.innerHTML = problems.map(p => {
+        const isSelected = p.pid === activeProblemId;
+        const urgency = p.calculateUrgency();
+        const urgColor = urgency >= 95 ? "text-rose-600 bg-rose-50 border-rose-200" :
+                         urgency >= 75 ? "text-amber-700 bg-amber-50 border-amber-200" :
+                                         "text-slate-700 bg-slate-100 border-slate-200";
+        return `
+          <tr onclick="handleSelectProblem(${p.pid})"
+            class="cursor-pointer transition ${isSelected ? 'bg-indigo-50/60' : 'hover:bg-slate-50'}">
+            <td class="py-2.5 px-2 font-bold text-slate-500 code-font">${p.pid}</td>
+            <td class="py-2.5 px-2">
+              <div class="font-bold text-slate-900">${p.title}</div>
+              <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
+                ${p.concept}
+              </span>
+            </td>
+            <td class="py-2.5 px-2 text-center text-amber-500 text-xs">
+              ${"★".repeat(p.difficulty)}
+            </td>
+            <td class="py-2.5 px-2 text-center font-medium text-slate-700 code-font">
+              ${p.estTime}분
+            </td>
+            <td class="py-2.5 px-2 text-center text-xs text-slate-600">
+              <span class="font-bold text-rose-600">${p.wrongCount}회</span> / ${p.hoursSinceLast}h
+            </td>
+            <td class="py-2.5 px-2 text-right">
+              <span class="px-2 py-0.5 rounded-md border text-xs font-bold code-font ${urgColor}">
+                ${urgency.toFixed(1)}
+              </span>
+            </td>
+            <td class="py-2.5 px-2 text-right">
+              <button onclick="handleRecordWrong(${p.pid}, event)"
+                class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs font-semibold shadow-xs transition">
+                오답 체크
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderHeapAndForgettingCurve() {
+      // 1. Binary Max-Heap 상위 5개 추출 시각화
+      const heapSnapshot = scheduler.reviewPQ.extractSortedSnapshot().slice(0, 5);
+      const heapListEl = document.getElementById("heap-ranking-list");
+
+      heapListEl.innerHTML = heapSnapshot.map((item, idx) => {
+        const prob = scheduler.problemMap.get(item.pid);
+        const maxUrg = heapSnapshot[0]?.urgency || 120;
+        const barWidth = Math.min(100, Math.round((item.urgency / maxUrg) * 100));
+
+        return `
+          <div onclick="handleSelectProblem(${prob.pid})" class="cursor-pointer group">
+            <div class="flex items-center justify-between text-xs mb-1">
+              <div class="flex items-center gap-1.5 truncate pr-2">
+                <span class="px-1.5 py-0.2 rounded bg-slate-800 text-white text-[10px] font-bold code-font">TOP ${idx + 1}</span>
+                <span class="font-semibold text-slate-800 group-hover:text-indigo-600 truncate">[#${prob.pid}] ${prob.title}</span>
+              </div>
+              <span class="font-bold text-rose-600 code-font shrink-0">${item.urgency.toFixed(1)}</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-indigo-500 to-rose-500 rounded-full transition-all duration-300" style="width: ${barWidth}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // 2. 에빙하우스 망각 곡선 차트 렌더링 (선택된 문제 기준)
+      const prob = scheduler.problemMap.get(activeProblemId);
+      if (!prob) return;
+
+      const retentionPct = Math.round(prob.getRetention() * 100);
+      document.getElementById("chart-retention-label").textContent =
+        `현재 기억 보존율: ${retentionPct}% (${prob.hoursSinceLast}h 경과)`;
+
+      const svg = document.getElementById("forgetting-curve-svg");
+      const S = prob.getStability();
+      const maxHours = 120;
+      const padL = 34, padR = 14, padT = 14, padB = 24;
+      const plotW = 400 - padL - padR;
+      const plotH = 150 - padT - padB;
+
+      // 곡선 좌표 생성
+      let pathD = "";
+      for (let t = 0; t <= maxHours; t += 2) {
+        const r = Math.exp(-t / S);
+        const x = padL + (t / maxHours) * plotW;
+        const y = padT + (1 - r) * plotH;
+        pathD += (t === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`);
+      }
+
+      // 현재 문제의 경과 시간 포인트
+      const clampedT = Math.min(maxHours, prob.hoursSinceLast);
+      const currR = Math.exp(-clampedT / S);
+      const currX = padL + (clampedT / maxHours) * plotW;
+      const currY = padT + (1 - currR) * plotH;
+
+      svg.innerHTML = `
+        <!-- Horizontal Grid Lines -->
+        <line x1="${padL}" y1="${padT}" x2="${padL + plotW}" y2="${padT}" stroke="#e2e8f0" stroke-dasharray="3 3" />
+        <line x1="${padL}" y1="${padT + plotH / 2}" x2="${padL + plotW}" y2="${padT + plotH / 2}" stroke="#e2e8f0" stroke-dasharray="3 3" />
+        <line x1="${padL}" y1="${padT + plotH}" x2="${padL + plotW}" y2="${padT + plotH}" stroke="#cbd5e1" />
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#cbd5e1" />
+
+        <!-- Y-Axis Labels -->
+        <text x="${padL - 5}" y="${padT + 4}" text-anchor="end" font-size="9" fill="#64748b" class="code-font">100%</text>
+        <text x="${padL - 5}" y="${padT + plotH / 2 + 3}" text-anchor="end" font-size="9" fill="#64748b" class="code-font">50%</text>
+        <text x="${padL - 5}" y="${padT + plotH}" text-anchor="end" font-size="9" fill="#64748b" class="code-font">0%</text>
+
+        <!-- X-Axis Labels -->
+        <text x="${padL}" y="${padT + plotH + 14}" text-anchor="middle" font-size="9" fill="#64748b" class="code-font">0h</text>
+        <text x="${padL + plotW / 2}" y="${padT + plotH + 14}" text-anchor="middle" font-size="9" fill="#64748b" class="code-font">60h</text>
+        <text x="${padL + plotW}" y="${padT + plotH + 14}" text-anchor="middle" font-size="9" fill="#64748b" class="code-font">120h</text>
+
+        <!-- Forgetting Curve -->
+        <path d="${pathD}" fill="none" stroke="#4f46e5" stroke-width="2.5" stroke-linecap="round" />
+
+        <!-- Current State Marker -->
+        <line x1="${currX}" y1="${padT}" x2="${currX}" y2="${padT + plotH}" stroke="#f43f5e" stroke-width="1" stroke-dasharray="2 2" />
+        <circle cx="${currX}" cy="${currY}" r="5" fill="#e11d48" stroke="#ffffff" stroke-width="1.5" />
+        <text x="${Math.min(padL + plotW - 25, Math.max(padL + 25, currX))}" y="${Math.max(padT + 10, currY - 8)}"
+          text-anchor="middle" font-size="9.5" font-weight="700" fill="#be123c" class="code-font">
+          ${prob.hoursSinceLast}h (${retentionPct}%)
+        </text>
+      `;
+    }
+
+    window.addEventListener("DOMContentLoaded", initApp);
+  </script>
+</body>
+</html>
